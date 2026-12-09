@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' data:"
+    />
+    <title>MusicTrainer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">MusicTrainer</div>
+      <div class="track">
+        <span class="track-title" id="trackTitle"></span>
+        <span class="track-meta" id="trackMeta"></span>
+      </div>
+      <div class="bar-actions">
+        <button class="btn" id="btnOpen" data-i18n="open"></button>
+        <button class="btn" id="btnExport" data-i18n="export" disabled></button>
+        <button class="btn square" id="btnTheme" data-i18n-title="theme">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5v11a5.5 5.5 0 0 1 0-11Z" /></svg>
+        </button>
+        <button class="btn" id="btnLang"></button>
+        <button class="btn square" id="btnHelp" data-i18n-title="shortcuts">?</button>
+      </div>
+    </header>
+
+    <main class="stage" id="stage">
+      <canvas class="overview" id="overview"></canvas>
+      <div class="wave" id="wave">
+        <canvas id="waveBase"></canvas>
+        <canvas id="waveOverlay"></canvas>
+        <div class="zoom" id="zoomBar" hidden>
+          <button class="btn square" id="btnZoomOut" data-i18n-title="zoomOut">−</button>
+          <button class="btn square" id="btnZoomIn" data-i18n-title="zoomIn">+</button>
+          <button class="btn" id="btnZoomFit" data-i18n="zoomFit"></button>
+          <button class="btn" id="btnZoomLoop" data-i18n="zoomLoop"></button>
+        </div>
+      </div>
+
+      <section class="empty" id="empty">
+        <div class="empty-card">
+          <h1 data-i18n="emptyTitle"></h1>
+          <p data-i18n="emptyBody"></p>
+          <button class="btn solid" id="btnOpenEmpty" data-i18n="openFile"></button>
+          <div class="recent" id="recent" hidden>
+            <span class="recent-label" data-i18n="recent"></span>
+          </div>
+        </div>
+      </section>
+
+      <div class="loading" id="loading" hidden>
+        <span id="loadingText"></span>
+        <progress id="loadingBar" max="1" value="0"></progress>
+      </div>
+    </main>
+
+    <section class="piano"><canvas id="piano"></canvas></section>
+
+    <footer class="deck" id="deck">
+      <section class="measure">
+        <div class="clock">
+          <span class="clock-now" id="clockNow"></span>
+          <span class="clock-total">/ <span id="clockTotal">0:00</span></span>
+        </div>
+        <div class="row">
+          <button class="play" id="btnPlay" data-i18n-title="playPause" disabled>
+            <svg class="icon-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z" /></svg>
+            <svg class="icon-pause" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 3.5h3.6v13H5zm6.4 0H15v13h-3.6z" /></svg>
+          </button>
+          <button class="btn square" id="btnReplay" data-i18n-title="replay" disabled>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h1.8v11H3zm3 5.5 7.5-5.2v10.4z" /></svg>
+          </button>
+          <button class="btn" id="btnMarker" data-i18n="addMarker" data-i18n-title="addMarkerTip" disabled></button>
+        </div>
+      </section>
+
+      <section class="measure">
+        <div class="measure-head">
+          <span data-i18n="speed"></span>
+          <div class="steppers">
+            <button class="btn square" id="btnSpeedDown" data-i18n-title="slower">−</button>
+            <button class="btn square" id="btnSpeedUp" data-i18n-title="faster">+</button>
+          </div>
+        </div>
+        <div class="readout" id="speedReadout" data-i18n-title="dblReset">
+          <span class="value num" id="speedValue">100</span><span class="unit score">%</span>
+        </div>
+        <input type="range" id="speedSlider" min="20" max="200" step="1" value="100" data-i18n-aria="speed" />
+        <div class="chips" id="speedPresets"></div>
+      </section>
+
+      <section class="measure">
+        <div class="measure-head">
+          <span data-i18n="pitch"></span>
+          <div class="steppers">
+            <button class="btn square" id="btnPitchDown" data-i18n-title="pitchDown">−</button>
+            <button class="btn square" id="btnPitchUp" data-i18n-title="pitchUp">+</button>
+          </div>
+        </div>
+        <div class="readout" id="pitchReadout" data-i18n-title="dblReset">
+          <span class="value num" id="pitchValue">0</span><span class="unit" data-i18n="semitones"></span>
+        </div>
+        <div class="row">
+          <span class="hint" data-i18n="fineTune"></span>
+          <input class="grow" type="range" id="centsSlider" min="-50" max="50" step="1" value="0" data-i18n-aria="fineTune" />
+          <span class="hint num" id="centsValue">0</span>
+        </div>
+        <label class="check" data-i18n-title="formantTip">
+          <input type="checkbox" id="formant" /><span data-i18n="formant"></span>
+        </label>
+      </section>
+
+      <section class="measure">
+        <div class="measure-head">
+          <span data-i18n="loop"></span>
+          <div class="steppers">
+            <button class="btn" id="btnLoopSave" data-i18n="saveLoop" data-i18n-title="saveLoopTip" disabled></button>
+            <button class="btn" id="btnLoopClear" data-i18n="clear" disabled></button>
+            <button class="btn" id="btnLoopToggle" aria-pressed="false" data-i18n="loopOn" data-i18n-title="loopTip" disabled></button>
+          </div>
+        </div>
+        <div class="ab">
+          <button class="btn" id="btnSetA" data-i18n-title="setA" disabled>A</button>
+          <span class="time" id="loopA">–</span>
+          <button class="btn" id="btnSetB" data-i18n-title="setB" disabled>B</button>
+          <span class="time" id="loopB">–</span>
+        </div>
+        <div class="chips" id="savedLoops"></div>
+        <label class="check">
+          <input type="checkbox" id="rampOn" />
+          <span data-i18n="rampA"></span>
+          <input type="number" id="rampStep" min="1" max="50" step="1" value="5" />
+          <span data-i18n="rampB"></span>
+          <input type="number" id="rampTarget" min="20" max="250" step="5" value="100" />
+          <span>%</span>
+        </label>
+      </section>
+
+      <section class="measure">
+        <div class="measure-head"><span data-i18n="volume"></span><span class="num" id="volumeValue">100</span></div>
+        <input type="range" id="volume" min="0" max="100" step="1" value="100" data-i18n-aria="volume" />
+        <div class="measure-head"><span data-i18n="channels"></span></div>
+        <select id="channelMode" data-i18n-aria="channels">
+          <option value="stereo" data-i18n="chStereo"></option>
+          <option value="left" data-i18n="chLeft"></option>
+          <option value="right" data-i18n="chRight"></option>
+          <option value="mono" data-i18n="chMono"></option>
+          <option value="karaoke" data-i18n="chKaraoke"></option>
+        </select>
+      </section>
+    </footer>
+
+    <div class="toast" id="toast" hidden role="status"></div>
+    <div class="menu" id="menu" hidden role="menu"></div>
+
+    <dialog id="dlgPrompt">
+      <form method="dialog">
+        <h2 id="promptTitle"></h2>
+        <input type="text" id="promptInput" maxlength="40" />
+        <div class="actions">
+          <button class="btn" value="cancel" data-i18n="cancel"></button>
+          <button class="btn solid" value="ok" data-i18n="ok"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgExport">
+      <form method="dialog">
+        <h2 data-i18n="exportTitle"></h2>
+        <p id="exportSummary"></p>
+        <div class="field">
+          <label class="radio"><input type="radio" name="exportRange" value="all" checked /><span data-i18n="exportAll"></span></label>
+          <label class="radio"><input type="radio" name="exportRange" value="loop" id="exportRangeLoop" /><span id="exportLoopLabel"></span></label>
+        </div>
+        <div class="actions">
+          <button class="btn" value="cancel" data-i18n="cancel"></button>
+          <button class="btn solid" value="ok" data-i18n="exportChoose"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="dlgHelp" class="help">
+      <form method="dialog">
+        <h2 data-i18n="shortcuts"></h2>
+        <dl class="keys" id="helpKeys"></dl>
+        <div class="actions"><button class="btn solid" value="ok" data-i18n="close"></button></div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

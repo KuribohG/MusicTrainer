@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A sheet of manuscript paper: ink waveform, a highlighted loop, the red pencil playhead. -->
+  <rect x="64" y="64" width="896" height="896" rx="184" fill="#fafaf6"/>
+  <rect x="64" y="64" width="896" height="896" rx="184" fill="none" stroke="#1b1d21" stroke-opacity=".16" stroke-width="8"/>
+  <rect x="372" y="236" width="356" height="552" rx="20" fill="#ffdd33" fill-opacity=".72"/>
+  <g stroke="#2b2e34" stroke-width="44" stroke-linecap="round">
+    <path d="M196 452v120"/>
+    <path d="M284 372v280"/>
+    <path d="M372 428v168"/>
+    <path d="M460 308v408"/>
+    <path d="M548 388v248"/>
+    <path d="M636 268v488"/>
+    <path d="M724 404v216"/>
+    <path d="M812 460v104"/>
+  </g>
+  <path d="M592 192v640" stroke="#cf3a2c" stroke-width="20" stroke-linecap="round"/>
+  <path d="M556 168h72l-36 52z" fill="#cf3a2c"/>
+</svg>

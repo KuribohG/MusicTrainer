@@ -1,0 +1,109 @@
+name: Build and release
+
+# Pushing a tag such as v1.2.0 builds the Windows and macOS installers and
+# publishes them as a GitHub Release; the tag sets the app's version number.
+# Every push to main runs the same builds as a check, without publishing:
+# the installers can be downloaded from the run's Artifacts for 14 days.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            arch: x64
+            flags: --win --x64
+          - name: macOS Apple Silicon
+            os: macos-latest
+            arch: arm64
+            flags: --mac --arm64
+          # Built on the Apple Silicon runner too; nothing here is compiled natively.
+          - name: macOS Intel
+            os: macos-latest
+            arch: x64
+            flags: --mac --x64
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      # The only install script the build needs. It downloads the ffmpeg binary
+      # that ships inside the app, for the architecture being packaged.
+      - name: Download ffmpeg for ${{ matrix.arch }}
+        run: node node_modules/ffmpeg-static/install.js
+        env:
+          npm_config_arch: ${{ matrix.arch }}
+
+      - name: Build installers
+        shell: bash
+        env:
+          FLAGS: ${{ matrix.flags }}
+        run: |
+          version=""
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            version="-c.extraMetadata.version=${GITHUB_REF_NAME#v}"
+          fi
+          npx electron-builder $FLAGS --publish never $version
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MusicTrainer-${{ runner.os }}-${{ matrix.arch }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    name: Publish release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create the release, or add the files to an existing one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ls -l release
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            prerelease=""
+            if [[ "$TAG" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release create "$TAG" release/* --title "MusicTrainer ${TAG#v}" --generate-notes --verify-tag $prerelease
+          fi
